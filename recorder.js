@@ -1,5 +1,5 @@
-// Harmo-Code Performance Recorder and Metronome Module (recorder.js)
-import audioEngine from './audio.js';
+// window.audioEngine 전역 참조
+const audioEngine = window.audioEngine;
 
 class PerformanceRecorder {
     constructor() {
@@ -318,4 +318,6 @@ class PerformanceRecorder {
     }
 }
 
-export default new PerformanceRecorder();
+// window 전역 객체에 바인딩하여 file:// 프로토콜에서의 CORS 우회 지원
+window.recorder = new PerformanceRecorder();
+

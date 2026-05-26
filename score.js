@@ -316,4 +316,6 @@ class SheetMusicRenderer {
     }
 }
 
-export default new SheetMusicRenderer();
+// window 전역 객체에 바인딩하여 file:// 프로토콜에서의 CORS 우회 지원
+window.scoreRenderer = new SheetMusicRenderer();
+

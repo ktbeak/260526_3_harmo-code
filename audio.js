@@ -293,4 +293,6 @@ class AudioEngine {
     }
 }
 
-export default new AudioEngine();
+// window 전역 객체에 바인딩하여 file:// 프로토콜에서의 CORS 우회 지원
+window.audioEngine = new AudioEngine();
+

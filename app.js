@@ -1,8 +1,8 @@
-// Harmo-Code Main Application Initializer and Controller (app.js)
-import audioEngine from './audio.js';
-import recorder from './recorder.js';
-import analyzer from './analyzer.js';
-import scoreRenderer from './score.js';
+// window 전역 객체에서 각 모듈 참조를 가져옴 (CORS 제약 없는 file:// 지원)
+const audioEngine = window.audioEngine;
+const recorder = window.recorder;
+const analyzer = window.analyzer;
+const scoreRenderer = window.scoreRenderer;
 
 class HarmoCodeApp {
     constructor() {

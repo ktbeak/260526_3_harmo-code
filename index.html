@@ -196,8 +196,12 @@
         </div>
     </div>
 
-    <!-- Modular JavaScript Loader -->
-    <script type="module" src="app.js"></script>
+    <!-- CORS 제약 없는 로컬 file:// 프로토콜 구동을 위한 순차적 스크립트 로드 -->
+    <script src="audio.js"></script>
+    <script src="recorder.js"></script>
+    <script src="analyzer.js"></script>
+    <script src="score.js"></script>
+    <script src="app.js"></script>
     <script>
         // Init Lucide Icons globally for dynamical items too
         document.addEventListener('DOMContentLoaded', () => {
