@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Harmo-Code: 피아노 연주를 실시간 녹음하고 멜로디를 분석하여 어울리는 코드가 포함된 악보로 자동 변환하고 반주를 연주해주는 프리미엄 AI 화성 융합 피아노 플랫폼.">
+    <meta name="keywords" content="피아노, 녹음, 화성분석, 코드생성, 악보변환, Web Audio API, VexFlow, 작곡, 멜로디">
+    <meta name="author" content="Antigravity">
+    <title>Harmo-Code - 스마트 피아노 녹음 & 자동 코드/악보 생성기</title>
+    
+    <!-- Premium Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- VexFlow v4.2.2 CDN (악보 렌더링용) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vexflow/4.2.2/vexflow-min.js"></script>
+    
+    <!-- Lucide Icons (아이콘 라이브러리) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+
+    <!-- Header Section -->
+    <header>
+        <div class="header-container">
+            <h1 class="logo" id="app-logo">
+                <i data-lucide="music-4"></i> Harmo-Code
+            </h1>
+            <div class="octave-selector">
+                <span class="control-label" style="margin-right: 0.5rem;">건반 옥타브 범위:</span>
+                <button class="btn" id="btn-octave-down" style="padding: 0.5rem 0.75rem;"><i data-lucide="chevron-left"></i></button>
+                <span id="current-octave-display" style="font-weight: 700; min-width: 60px; text-align: center;">C4 - C6</span>
+                <button class="btn" id="btn-octave-up" style="padding: 0.5rem 0.75rem;"><i data-lucide="chevron-right"></i></button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main>
+        <!-- Left Column: Controls and Track Library (Sidebar) -->
+        <aside class="workspace-container" style="gap: 1.5rem;">
+            <!-- Live Control Panel -->
+            <section class="glass-panel" id="panel-controls">
+                <h2 class="panel-title"><i data-lucide="sliders"></i> 컨트롤 패널</h2>
+                <div class="control-grid">
+                    <!-- Synthesizer Type -->
+                    <div class="control-group">
+                        <label for="synth-type" class="control-label">피아노 음색 선택</label>
+                        <select id="synth-type" class="custom-select">
+                            <option value="sine">Classic Pure (Sine)</option>
+                            <option value="triangle" selected>Warm Piano Pad (Triangle)</option>
+                            <option value="sawtooth">Bright Digital Synth (Sawtooth)</option>
+                            <option value="square">Retro 8-Bit Key (Square)</option>
+                        </select>
+                    </div>
+
+                    <!-- Tempo (BPM) & Metronome -->
+                    <div class="control-group">
+                        <label for="input-bpm" class="control-label">템포 (BPM): <span id="bpm-value">120</span></label>
+                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                            <input type="range" id="input-bpm" min="60" max="200" value="120" class="custom-input" style="flex: 1; padding: 0.25rem;">
+                            <button class="btn" id="btn-metronome" title="메트로놈 토글" style="padding: 0.75rem;"><i data-lucide="clock"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Keyboard Labels Toggle -->
+                    <div class="control-group">
+                        <div class="toggle-container" id="toggle-key-labels">
+                            <input type="checkbox" id="chk-key-labels" checked style="cursor:pointer; width:16px; height:16px;">
+                            <label for="chk-key-labels" style="cursor:pointer;">건반 이름 & 힌트 표시</label>
+                        </div>
+                    </div>
+
+                    <!-- Recording Indicator -->
+                    <div class="recording-indicator" id="recording-status">
+                        <div class="record-dot"></div>
+                        <span id="recording-time">녹음 중... 00:00</span>
+                    </div>
+
+                    <!-- Main Actions -->
+                    <div class="control-group" style="margin-top: 0.5rem;">
+                        <button class="btn btn-primary" id="btn-record">
+                            <i data-lucide="mic"></i> 연주 녹음 시작
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Track Library -->
+            <section class="glass-panel" id="panel-library">
+                <h2 class="panel-title"><i data-lucide="folder-heart"></i> 내 멜로디 라이브러리</h2>
+                <div class="tracks-container" id="saved-tracks-list">
+                    <!-- Dynamic List of Tracks -->
+                    <div class="empty-tracks-msg">저장된 연주곡이 없습니다.<br>건반을 연주해 녹음해보세요!</div>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Right Column: Interactive Piano & Sheet Music Display -->
+        <div class="workspace-container">
+            <!-- Interactive Virtual Piano -->
+            <section class="glass-panel piano-panel">
+                <div class="panel-title" style="margin-bottom: 0.5rem; border-bottom: none; display: flex; justify-content: space-between; align-items: center;">
+                    <span style="display: flex; align-items: center; gap: 0.5rem;"><i data-lucide="keyboard"></i> 가상 피아노 건반</span>
+                    <span class="control-label" style="font-size: 0.75rem; font-weight: normal;">키보드 단축키 지원 (A~K, W~U)</span>
+                </div>
+                
+                <!-- Audio Waveform Visualizer -->
+                <div class="visualizer-container">
+                    <canvas id="visualizer-canvas"></canvas>
+                </div>
+
+                <!-- Scrollable Piano Wrapper -->
+                <div class="piano-wrapper">
+                    <div class="piano-keys" id="piano-keys-container">
+                        <!-- Keys will be dynamically rendered or static for mapping -->
+                        <!-- 2 Octaves starting from C4 to C6 -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Sheet Music & Chord Analysis Panel -->
+            <section class="glass-panel sheet-panel" id="panel-analysis">
+                <div class="sheet-header">
+                    <h2 class="panel-title" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+                        <i data-lucide="file-music"></i> 생성된 악보 & 화성 분석
+                    </h2>
+                    <!-- Chord progression quick view -->
+                    <div class="chord-progression-display" id="chords-badges-container">
+                        <!-- Dynamic Chords Badge will display here -->
+                    </div>
+                </div>
+
+                <!-- Sheet Music Canvas Container -->
+                <div class="sheet-canvas-container" id="sheet-music-container">
+                    <div class="sheet-placeholder">
+                        <i data-lucide="music-2"></i>
+                        <p>연주를 마친 후 [녹음 중지 및 분석]을 눌러주세요.<br>이곳에 자동으로 실시간 악보와 어울리는 화성 코드가 생성됩니다.</p>
+                    </div>
+                </div>
+
+                <!-- Analysis Summary Stats -->
+                <div class="analysis-summary" id="analysis-summary-box" style="display: none;">
+                    <div class="summary-card">
+                        <span class="summary-card-title">추정 조표 (Key)</span>
+                        <span class="summary-card-value highlight" id="stat-estimated-key">-</span>
+                    </div>
+                    <div class="summary-card">
+                        <span class="summary-card-title">총 마디 수</span>
+                        <span class="summary-card-value" id="stat-total-measures">-</span>
+                    </div>
+                    <div class="summary-card">
+                        <span class="summary-card-title">연주된 노트 수</span>
+                        <span class="summary-card-value" id="stat-total-notes">-</span>
+                    </div>
+                    <div class="summary-card">
+                        <span class="summary-card-title">화성 완성도</span>
+                        <span class="summary-card-value" style="color: var(--accent-color);" id="stat-harmony-score">Excellent</span>
+                    </div>
+                </div>
+
+                <!-- Playback and Options for analyzed track -->
+                <div class="piano-controls" id="playback-controls-bar" style="display: none;">
+                    <div style="display: flex; gap: 0.75rem;">
+                        <button class="btn btn-cyan" id="btn-play-melody" title="멜로디만 재생">
+                            <i data-lucide="play"></i> 멜로디 재생
+                        </button>
+                        <button class="btn btn-primary" id="btn-play-harmony" title="멜로디 + 자동 반주 코드 함께 재생">
+                            <i data-lucide="music"></i> 멜로디 + 코드 반주 재생
+                        </button>
+                        <button class="btn" id="btn-stop-playback" style="display: none;">
+                            <i data-lucide="square"></i> 정지
+                        </button>
+                    </div>
+                    <button class="btn" id="btn-save-track" style="background: rgba(16, 185, 129, 0.15); border-color: rgba(16, 185, 129, 0.3); color: #34d399;">
+                        <i data-lucide="save"></i> 내 보관함에 저장
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Save Track Modal Overlay -->
+    <div class="modal-overlay" id="save-modal">
+        <div class="modal-card">
+            <h3 class="modal-header">멜로디 저장하기</h3>
+            <div class="modal-body">
+                <div class="control-group">
+                    <label for="input-track-title" class="control-label" style="margin-bottom: 0.25rem;">곡 제목을 입력해주세요</label>
+                    <input type="text" id="input-track-title" class="custom-input" placeholder="나의 아름다운 즉흥곡 #1">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="btn-modal-cancel">취소</button>
+                <button class="btn btn-primary" id="btn-modal-confirm">저장 완료</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modular JavaScript Loader -->
+    <script type="module" src="app.js"></script>
+    <script>
+        // Init Lucide Icons globally for dynamical items too
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
